@@ -1,0 +1,14 @@
+.env
+.idea/
+.vscode/
+*.iml
+target/
+node_modules/
+dist/
+.DS_Store
+*.log
+dump.rdb
+docs/项目学习文档.md
+backend-biz/.mvn/wrapper/maven-wrapper.jar
+backend-agent/.mvn/wrapper/maven-wrapper.jar
+backend-inspect/.mvn/wrapper/maven-wrapper.jar

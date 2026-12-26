@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inventory.agent.infra.mapper.RunRecordMapper">
+    <insert id="insert">
+        INSERT INTO run_record(run_id, conversation_id, query_text, status, created_at)
+        VALUES(#{runId}, #{conversationId}, #{queryText}, #{status}, NOW())
+    </insert>
+    <select id="findById" resultType="com.inventory.agent.infra.mapper.RunRecord">
+        SELECT * FROM run_record WHERE run_id = #{runId}
+    </select>
+    <select id="findRunning" resultType="com.inventory.agent.infra.mapper.RunRecord">
+        SELECT * FROM run_record WHERE conversation_id = #{conversationId} AND status = 'RUNNING' LIMIT 1
+    </select>
+    <select id="listByConversation" resultType="com.inventory.agent.infra.mapper.RunRecord">
+        SELECT * FROM run_record WHERE conversation_id = #{conversationId} ORDER BY created_at ASC
+    </select>
+    <update id="finish">
+        UPDATE run_record
+        SET status = #{status}, reply_text = #{replyText}, suggestion_no = #{suggestionNo}, finished_at = NOW()
+        WHERE run_id = #{runId}
+    </update>
+    <delete id="deleteAll">
+        DELETE FROM run_record
+    </delete>
+</mapper>

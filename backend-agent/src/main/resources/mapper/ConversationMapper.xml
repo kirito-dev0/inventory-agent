@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inventory.agent.infra.mapper.ConversationMapper">
+    <select id="findById" resultType="com.inventory.agent.infra.mapper.ConversationRecord">
+        SELECT * FROM conversation WHERE conversation_id = #{conversationId}
+    </select>
+    <select id="findByShopUid" resultType="com.inventory.agent.infra.mapper.ConversationRecord">
+        SELECT * FROM conversation WHERE shop_id = #{shopId} AND uid = #{uid}
+    </select>
+    <insert id="insert">
+        INSERT INTO conversation(conversation_id, shop_id, uid, created_at, updated_at)
+        VALUES(#{conversationId}, #{shopId}, #{uid}, NOW(), NOW())
+    </insert>
+    <update id="update">
+        UPDATE conversation
+        SET last_query = #{lastQuery},
+            last_run_id = #{lastRunId},
+            last_sku_code = #{lastSkuCode},
+            last_suggestion_no = #{lastSuggestionNo},
+            updated_at = NOW()
+        WHERE conversation_id = #{conversationId}
+    </update>
+    <delete id="deleteAll">
+        DELETE FROM conversation
+    </delete>
+</mapper>

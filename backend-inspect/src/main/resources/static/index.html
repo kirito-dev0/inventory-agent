@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>库存 Agent 数据对照台</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --panel: #fff;
+      --line: #e6eaf0;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --brand: #ff6a00;
+      --ok: #047857;
+      --danger: #b91c1c;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: #1b2433; color: #fff; padding: 16px 20px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    header p { margin: 4px 0 0; color: #93a0b5; font-size: 12px; }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    button, select {
+      height: 34px; border-radius: 8px; border: 1px solid #d5dbe5; background: #fff; padding: 0 12px;
+    }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; cursor: pointer; }
+    main { display: grid; grid-template-columns: 360px 1fr; min-height: calc(100vh - 74px); }
+    .side, .content { padding: 16px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+    .panel h2 { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .step { padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .step:hover, .step.active { background: #fff7ed; }
+    .step .meta { color: var(--muted); font-size: 12px; }
+    .step strong { display: block; margin: 4px 0; font-size: 13px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tabs button { cursor: pointer; }
+    .tabs button.active { background: #fff1e6; border-color: #ffb27a; color: #9a3412; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; color: #64748b; position: sticky; top: 0; }
+    .table-wrap { overflow: auto; max-height: 52vh; }
+    pre {
+      margin: 0; padding: 12px 14px; white-space: pre-wrap; word-break: break-word;
+      font-size: 12px; line-height: 1.5; max-height: 36vh; overflow: auto; background: #0f172a; color: #e2e8f0;
+      border-radius: 0 0 12px 12px;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .ok { color: var(--ok); }
+    .err { color: var(--danger); }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 14px; }
+    .chip { background: #f8fafc; border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+    @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>数据对照台</h1>
+      <p>只读查看 MySQL 和 Redis。对话时开着这个页，就能对上每一步落库的数据。</p>
+    </div>
+    <div class="actions">
+      <span id="status" class="muted">未刷新</span>
+      <label class="muted"><input id="auto" type="checkbox" checked /> 自动刷新</label>
+      <button class="primary" id="refresh">立即刷新</button>
+    </div>
+  </header>
+  <main>
+    <aside class="side">
+      <div class="panel">
+        <h2>本轮步骤</h2>
+        <div id="runtime" class="chips"></div>
+        <div id="steps"></div>
+      </div>
+    </aside>
+    <section class="content">
+      <div class="tabs" id="tabs"></div>
+      <div class="panel">
+        <h2 id="detailTitle">步骤详情</h2>
+        <pre id="detail">点左侧一步，查看当时写入的 JSON。</pre>
+      </div>
+      <div class="panel">
+        <h2 id="tableTitle">表数据</h2>
+        <div class="table-wrap" id="tableWrap"></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const conversationId = 'c_10001_demo'
+    let snapshot = null
+    let selectedStepId = null
+    let selectedTab = 'run_step'
+
+    async function load() {
+      const res = await fetch('/api/snapshot?conversationId=' + encodeURIComponent(conversationId))
+      const body = await res.json()
+      if (body.code !== 'OK') throw new Error(body.message || '读取失败')
+      snapshot = body.data
+      render()
+      document.getElementById('status').textContent = '已刷新 ' + snapshot.generatedAt
+      document.getElementById('status').className = 'ok'
+    }
+
+    function render() {
+      const timeline = snapshot.timeline || {}
+      const runtime = timeline.runtime || {}
+      document.getElementById('runtime').innerHTML = [
+        chip('running', runtime.running ?? '-'),
+        chip('currentStep', runtime.currentStep ?? '-'),
+        chip('latestCursor', runtime.latestCursor ?? '-')
+      ].join('')
+
+      const steps = timeline.steps || []
+      document.getElementById('steps').innerHTML = steps.length ? steps.map(step => `
+        <div class="step ${String(step.id) === String(selectedStepId) ? 'active' : ''}" data-id="${step.id}">
+          <div class="meta">#${step.seq} · ${step.step_type} · ${step.run_id}</div>
+          <strong>${escapeHtml(step.title || '')}</strong>
+          <div class="meta">${step.created_at || ''}</div>
+        </div>
+      `).join('') : '<div class="step"><span class="muted">还没有步骤。先去对话页发一句。</span></div>'
+
+      document.querySelectorAll('.step[data-id]').forEach(el => {
+        el.onclick = () => {
+          selectedStepId = el.dataset.id
+          const step = steps.find(item => String(item.id) === String(selectedStepId))
+          showDetail(step)
+          render()
+        }
+      })
+
+      const tables = snapshot.tables || []
+      const redisKeys = (snapshot.redis && snapshot.redis.keys) || []
+      const tabs = [
+        ...tables.map(t => ({ id: t.name, label: t.label + ' · ' + t.count })),
+        { id: '__redis__', label: 'Redis · ' + redisKeys.length }
+      ]
+      if (!tabs.find(t => t.id === selectedTab)) selectedTab = tabs[0]?.id
+      document.getElementById('tabs').innerHTML = tabs.map(tab =>
+        `<button class="${tab.id === selectedTab ? 'active' : ''}" data-tab="${tab.id}">${tab.label}</button>`
+      ).join('')
+      document.querySelectorAll('#tabs button').forEach(btn => {
+        btn.onclick = () => { selectedTab = btn.dataset.tab; render() }
+      })
+
+      if (selectedTab === '__redis__') {
+        document.getElementById('tableTitle').textContent = 'Redis'
+        document.getElementById('tableWrap').innerHTML = redisHtml(snapshot.redis)
+      } else {
+        const table = tables.find(item => item.name === selectedTab)
+        document.getElementById('tableTitle').textContent = table ? `${table.label}（${table.name}）` : '表数据'
+        document.getElementById('tableWrap').innerHTML = tableHtml(table)
+      }
+
+      if (selectedStepId) {
+        const step = steps.find(item => String(item.id) === String(selectedStepId))
+        if (step) showDetail(step)
+      }
+    }
+
+    function showDetail(step) {
+      document.getElementById('detailTitle').textContent = step ? `${step.step_type} · ${step.title}` : '步骤详情'
+      document.getElementById('detail').textContent = step ? JSON.stringify(step.detail_json ?? step, null, 2) : '点左侧一步，查看当时写入的 JSON。'
+    }
+
+    function tableHtml(table) {
+      if (!table) return '<p class="muted" style="padding:16px">没有数据</p>'
+      if (table.error) return `<p class="err" style="padding:16px">${escapeHtml(table.error)}</p>`
+      const rows = table.rows || []
+      if (!rows.length) return '<p class="muted" style="padding:16px">空表</p>'
+      const cols = Object.keys(rows[0])
+      return `<table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${
+        rows.map(row => `<tr>${cols.map(c => `<td>${escapeHtml(formatCell(row[c]))}</td>`).join('')}</tr>`).join('')
+      }</tbody></table>`
+    }
+
+    function redisHtml(redis) {
+      if (!redis) return '<p class="muted" style="padding:16px">没有 Redis 数据</p>'
+      if (!redis.ok) return `<p class="err" style="padding:16px">${escapeHtml(redis.error || 'Redis 不可用')}</p>`
+      const keys = redis.keys || []
+      if (!keys.length) return '<p class="muted" style="padding:16px">当前没有 stock_agent 开头的 key，可能已过期或尚未对话。</p>'
+      return keys.map(item => `
+        <div style="padding:12px 14px;border-bottom:1px solid #e6eaf0">
+          <strong>${escapeHtml(item.key)}</strong>
+          <div class="muted">${item.type} · TTL ${item.ttlSeconds}s</div>
+          <pre style="margin-top:8px;border-radius:8px;max-height:240px">${escapeHtml(JSON.stringify(item.value, null, 2))}</pre>
+        </div>
+      `).join('')
+    }
+
+    function chip(name, value) {
+      return `<span class="chip">${name}: ${escapeHtml(String(value))}</span>`
+    }
+    function formatCell(value) {
+      if (value == null) return ''
+      if (typeof value === 'object') return JSON.stringify(value)
+      return String(value)
+    }
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
+    }
+
+    document.getElementById('refresh').onclick = () => load().catch(err => {
+      document.getElementById('status').textContent = err.message
+      document.getElementById('status').className = 'err'
+    })
+    setInterval(() => {
+      if (document.getElementById('auto').checked) {
+        load().catch(err => {
+          document.getElementById('status').textContent = err.message
+          document.getElementById('status').className = 'err'
+        })
+      }
+    }, 1000)
+    load().catch(err => {
+      document.getElementById('status').textContent = err.message
+      document.getElementById('status').className = 'err'
+    })
+  </script>
+</body>
+</html>

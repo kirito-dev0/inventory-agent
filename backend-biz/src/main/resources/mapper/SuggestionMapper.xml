@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inventory.biz.infra.mapper.SuggestionMapper">
+    <select id="countToday" resultType="int">
+        SELECT COUNT(1) FROM replenish_suggestion WHERE DATE(created_at) = CURDATE()
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO replenish_suggestion
+        (suggestion_no, run_id, conversation_id, source, status, sales_window_days, top_n, cover_days, payload_json, created_at)
+        VALUES
+        (#{suggestionNo}, #{runId}, #{conversationId}, #{source}, #{status}, #{salesWindowDays}, #{topN}, #{coverDays}, #{payloadJson}, NOW())
+    </insert>
+
+    <insert id="insertItem">
+        INSERT INTO replenish_suggestion_item
+        (suggestion_id, sku_id, sku_code, sales_qty, avg_daily_sales, stock_before, cover_days_before, suggest_qty, stock_after_expected)
+        VALUES
+        (#{suggestionId}, #{skuId}, #{skuCode}, #{salesQty}, #{avgDailySales}, #{stockBefore}, #{coverDaysBefore}, #{suggestQty}, #{stockAfterExpected})
+    </insert>
+
+    <select id="findByNo" resultType="com.inventory.biz.infra.mapper.SuggestionRecord">
+        SELECT * FROM replenish_suggestion WHERE suggestion_no = #{suggestionNo}
+    </select>
+
+    <select id="lockByNo" resultType="com.inventory.biz.infra.mapper.SuggestionRecord">
+        SELECT * FROM replenish_suggestion WHERE suggestion_no = #{suggestionNo} FOR UPDATE
+    </select>
+
+    <select id="listAll" resultType="com.inventory.biz.infra.mapper.SuggestionRecord">
+        SELECT * FROM replenish_suggestion ORDER BY created_at DESC, id DESC
+    </select>
+
+    <select id="listItems" resultType="com.inventory.biz.infra.mapper.SuggestionItemRecord">
+        SELECT * FROM replenish_suggestion_item WHERE suggestion_id = #{suggestionId} ORDER BY id ASC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE replenish_suggestion
+        SET status = #{status},
+            confirmed_at = CASE WHEN #{confirmed} THEN NOW() ELSE confirmed_at END,
+            cancelled_at = CASE WHEN #{cancelled} THEN NOW() ELSE cancelled_at END
+        WHERE suggestion_no = #{suggestionNo}
+    </update>
+</mapper>

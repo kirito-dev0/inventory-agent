@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inventory.agent.infra.mapper.ChatMessageMapper">
+    <insert id="insert">
+        INSERT INTO chat_message(conversation_id, run_id, role, content, created_at)
+        VALUES(#{conversationId}, #{runId}, #{role}, #{content}, NOW())
+    </insert>
+    <select id="listByConversation" resultType="com.inventory.agent.infra.mapper.ChatMessageRecord">
+        SELECT * FROM chat_message WHERE conversation_id = #{conversationId} ORDER BY id ASC
+    </select>
+    <delete id="deleteAll">
+        DELETE FROM chat_message
+    </delete>
+</mapper>

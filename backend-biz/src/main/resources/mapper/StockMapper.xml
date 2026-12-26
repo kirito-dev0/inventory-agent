@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inventory.biz.infra.mapper.StockMapper">
+    <select id="lockBySkuId" resultType="com.inventory.biz.infra.mapper.StockRecord">
+        SELECT sku_id, sellable_qty, version FROM sku_stock WHERE sku_id = #{skuId} FOR UPDATE
+    </select>
+    <update id="updateQty">
+        UPDATE sku_stock
+        SET sellable_qty = #{sellableQty}, version = version + 1, updated_at = NOW()
+        WHERE sku_id = #{skuId}
+    </update>
+</mapper>

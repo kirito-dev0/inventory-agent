@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.inventory.biz.infra.mapper.OperationStepMapper">
+    <select id="findByIdempotencyKey" resultType="com.inventory.biz.infra.mapper.OperationStepRecord">
+        SELECT * FROM operation_step WHERE idempotency_key = #{idempotencyKey}
+    </select>
+    <select id="findByStepId" resultType="com.inventory.biz.infra.mapper.OperationStepRecord">
+        SELECT * FROM operation_step WHERE step_id = #{stepId}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO operation_step
+        (step_id, suggestion_no, idempotency_key, status, request_json, created_at)
+        VALUES
+        (#{stepId}, #{suggestionNo}, #{idempotencyKey}, #{status}, #{requestJson}, NOW())
+    </insert>
+    <update id="markSuccess">
+        UPDATE operation_step SET status = 'SUCCESS', result_json = #{resultJson}, finished_at = NOW()
+        WHERE step_id = #{stepId}
+    </update>
+    <update id="markFailed">
+        UPDATE operation_step SET status = 'FAILED', result_json = #{resultJson}, finished_at = NOW()
+        WHERE step_id = #{stepId}
+    </update>
+</mapper>
